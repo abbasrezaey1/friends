@@ -1,0 +1,17 @@
+<?php
+
+header('Content-Type: application/json; charset=UTF-8');
+
+$n = !empty($_POST['n']) ? (int)$_POST['n'] : 0;
+
+if ($n < 1) {
+    echo json_encode(array('hasAudio' => false));
+    exit;
+}
+
+$mp3Path = __DIR__ . '/../audio/' . $n . '.mp3';
+$webmPath = __DIR__ . '/../audio/' . $n . '.webm';
+
+echo json_encode(array(
+    'hasAudio' => file_exists($mp3Path) || file_exists($webmPath)
+));

@@ -1,0 +1,37 @@
+Options -Indexes
+
+DirectoryIndex pages/index.php
+
+RewriteEngine On
+
+# Enforce HTTPS: redirect HTTP → HTTPS (proxy-aware; avoids loops when TLS ends at a load balancer)
+# Redirect only when the original request was NOT https (X-Forwarded-Proto) and Apache also sees it as non-https.
+RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+RewriteCond %{HTTPS} !=on [OR]
+RewriteCond %{REQUEST_SCHEME} !=https [OR]
+RewriteCond %{SERVER_PORT} !443
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+RewriteRule ^$ pages/index.php [L]
+
+RewriteRule ^learn/?$ pages/index.php [L]
+
+RewriteRule ^add/?$ pages/index.php [L]
+
+RewriteRule ^api/nameget/?$ api/get_next_card.php [L]
+
+RewriteRule ^api/nameget-prev/?$ api/get_previous_card.php [L]
+
+RewriteRule ^api/added/?$ api/create_card.php [L]
+
+RewriteRule ^api/cards/next/?$ api/get_next_card.php [L]
+
+RewriteRule ^api/cards/previous/?$ api/get_previous_card.php [L]
+
+RewriteRule ^api/cards/create/?$ api/create_card.php [L]
+
+RewriteRule ^api/cards/delete/?$ api/delete_card.php [L]
+
+RewriteRule ^api/update-card/?$ api/update_card.php [L]
+
+RewriteRule ^api/card-audio-status/?$ api/card_audio_status.php [L]

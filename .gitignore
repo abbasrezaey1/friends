@@ -1,0 +1,7 @@
+# Local secrets — copy db.example.php to db.php and fill in
+config/db.php
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log

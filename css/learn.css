@@ -1,0 +1,632 @@
+@font-face {
+  font-family: "myfont";
+  src: url("myfont.ttf");
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Design tokens — card stack & modal (single source of truth for motion)    */
+/* -------------------------------------------------------------------------- */
+
+:root {
+  --card-transition-duration: 0.35s;
+  --card-transition-ease: ease;
+  --card-offset-y: -80px;
+  --card-enter-rotate-next: -25deg;
+  --card-enter-rotate-prev: 25deg;
+  --card-pan-opacity-floor: 0.25;
+  --card-pan-opacity-range: 260;
+  --card-swipe-rotate-min: 18;
+  --card-swipe-rotate-snap: 28deg;
+  --modal-backdrop: rgba(0, 0, 0, 0.75);
+  --modal-animation-duration: 0.25s;
+
+  /* Same scale as the card stack (#name / #meaning) — modal reuses these */
+  --font-card-german: clamp(22px, 4vw, 46px);
+  --font-card-english: clamp(14px, 3.2vw, 26px);
+  --font-modal-ui: clamp(14px, 2.6vw, 18px);
+
+  /* Vertical gap: rocket → German, German → English (same rhythm) */
+  --card-stack-gap: clamp(12px, 2.4vw, 22px);
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+body.bg-color {
+  background-color: #9932CC;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+  overflow: hidden;
+}
+
+.add-card-button {
+  position: fixed;
+  right: 20px;
+  top: 20px;
+  width: 66px;
+  height: 66px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  opacity: 0.7;
+  font-family: "myfont", system-ui, sans-serif;
+  font-size: 54px;
+  line-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10000;
+  transition: transform 0.2s ease, opacity 0.2s ease, background 0.2s ease;
+}
+
+.add-card-button:hover {
+  opacity: 0.9;
+  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.add-card-button:active {
+  transform: scale(0.95);
+}
+
+/* Card stack: transform + opacity driven by CSS variables (JS only sets vars). */
+
+.card-slider {
+  width: 100vw;
+  min-height: 100vh;
+  position: relative;
+  transform-origin: 50% 100%;
+  cursor: grab;
+  will-change: transform, opacity;
+
+  --tx: 0px;
+  --ty: 0px;
+  --rot: 0deg;
+  --opacity: 1;
+
+  transform: translate(var(--tx), var(--ty)) rotate(var(--rot));
+  opacity: var(--opacity);
+  transition:
+    transform var(--card-transition-duration) var(--card-transition-ease),
+    opacity var(--card-transition-duration) var(--card-transition-ease);
+}
+
+.card-slider.card-slider--dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.card-slider.card-slider--instant {
+  transition: none;
+}
+
+.content {
+  font-family: 'myfont';
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+#cardArea {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  padding-top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--card-stack-gap);
+  /* Nudge the centered stack slightly upward */
+  transform: translateY(clamp(-18px, -2.5vh, -34px));
+}
+
+.bw {
+  font-size: 60px;
+  margin-left: 50px;
+  width: 80%;
+}
+
+#name {
+  font-size: var(--font-card-german);
+  margin: 0;
+  min-width: 66%;
+  max-width: 92%;
+  width: auto;
+  min-height: clamp(96px, 14vh, 160px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 0px solid white;
+  border-radius: 60px;
+  overflow: hidden;
+  line-height: 1.2;
+  padding-left: 24px;
+  padding-right: 15px;
+  padding-bottom: 2px;
+  padding-top: 2px;
+  background-color: #cc63ff3b;
+  color: #ffffffd9;
+  cursor: pointer;
+  position: relative;
+}
+
+#meaning {
+  font-size: var(--font-card-english);
+  margin: 0;
+  min-width: 18%;
+  max-width: 92%;
+  width: auto;
+  min-height: clamp(40px, 6vh, 64px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 0px solid white;
+  border-radius: 60px;
+  overflow: hidden;
+  line-height: 1.25;
+  padding-left: 24px;
+  padding-right: 15px;
+  padding-bottom: 2px;
+  padding-top: 2px;
+  background-color: #d785ff1a;
+  color: #f1e4f7cc;
+  pointer-events: none;
+  position: relative;
+}
+
+@keyframes textShineSweep {
+  0% {
+    left: -120%;
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 0.0;
+  }
+
+  45% {
+    opacity: 0.55;
+  }
+
+  100% {
+    left: 120%;
+    opacity: 0;
+  }
+}
+
+#name.is-shining::after,
+#meaning.is-shining::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  left: -120%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  filter: blur(0.2px);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  animation: textShineSweep 520ms ease-out forwards;
+}
+
+/* (Heart button moved under meaning, styled via .replay-button) */
+
+.edit-delete-icon {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffffd9;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+}
+
+.edit-delete-icon:hover {
+  transform: scale(1.06);
+  background: rgba(255, 90, 120, 0.22);
+}
+
+.delete-confirm {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 12px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  text-align: center;
+}
+
+.delete-confirm__text {
+  font-size: var(--font-modal-ui);
+  color: #ffffffd9;
+  margin-bottom: 10px;
+}
+
+.delete-confirm__actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.delete-confirm__danger,
+.delete-confirm__cancel {
+  border: none;
+  border-radius: 18px;
+  padding: 10px 14px;
+  font-family: inherit;
+  font-size: var(--font-modal-ui);
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+}
+
+.delete-confirm__danger {
+  background: rgba(255, 90, 120, 0.22);
+  color: #ffeef2;
+}
+
+.delete-confirm__cancel {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffffd9;
+}
+
+.delete-confirm__danger:hover,
+.delete-confirm__cancel:hover {
+  transform: scale(1.03);
+}
+
+.replay-button {
+  margin-top: 10px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.5;
+  color: white;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.replay-button:hover {
+  opacity: 0.78;
+  transform: scale(1.08);
+    opacity: 0.5;
+}
+
+.replay-button:active {
+  transform: scale(0.95);
+    opacity: 0.5;
+}
+
+.replay-button__icon {
+  font-size: 24px;
+  line-height: 1;
+ 
+}
+
+.replay-button--heart {
+  margin-top: 12px;
+}
+
+.replay-button--heart .replay-button__icon {
+  font-size: 30px;
+}
+
+.replay-button--heart.is-pulsing {
+  animation: likeButtonPulse 0.42s ease;
+}
+
+@keyframes likeButtonPulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+.edit-modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(8px);
+  font-family: "myfont", system-ui, sans-serif;
+  color: white;
+}
+
+.edit-modal.is-open {
+  display: flex;
+}
+
+.edit-modal .edit-box {
+  width: 85%;
+  max-width: 380px;
+  background: linear-gradient(180deg, #c04cff, #962dd8);
+  border-radius: 40px;
+  padding: 24px 22px 28px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: editModalPanelIn var(--modal-animation-duration) ease;
+  font-family: inherit;
+}
+
+@keyframes editModalPanelIn {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.edit-modal .edit-box h2 {
+  font-family: inherit;
+  font-size: var(--font-card-german);
+  font-weight: 600;
+  line-height: 1.2;
+  color: #ffffffd9;
+  margin: 0 0 16px;
+}
+
+.edit-modal .edit-box input[type="text"] {
+  width: 100%;
+  border: none;
+  outline: none;
+  border-radius: 60px;
+  font-family: inherit;
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffffd9;
+}
+
+.edit-modal .edit-box input[type="text"]::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* German line — matches #name */
+#editName {
+  font-size: var(--font-card-german);
+  line-height: 1.2;
+  padding: 12px 22px;
+  margin-bottom: 10px;
+}
+
+/* English line — matches #meaning */
+#editMeaning {
+  font-size: var(--font-card-english);
+  line-height: 1.35;
+  padding: 10px 20px;
+  margin-bottom: 12px;
+  color: #f1e4f7cc;
+}
+
+.edit-modal__voice-status {
+  width: 100%;
+  margin: 4px 0 10px;
+  font-size: var(--font-card-english);
+  line-height: 1.35;
+  color: #e8d4f5;
+  text-align: center;
+}
+
+#voiceTag {
+  font-family: inherit;
+  font-size: var(--font-card-english);
+  line-height: 1.35;
+  background: rgba(255, 255, 255, 0.2);
+  color: #f1e4f7cc;
+  border-radius: 30px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 4px;
+}
+
+.edit-modal__tag-label {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: #c8f5c0;
+}
+
+.edit-modal__tag-file {
+  word-break: break-all;
+  opacity: 0.92;
+}
+
+#removeVoiceTag {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: white;
+  color: #9932CC;
+  font-family: inherit;
+  font-size: var(--font-modal-ui);
+  line-height: 1;
+  cursor: pointer;
+}
+
+#recordControls {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.voice-record-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background: #fff;
+  color: #9932CC;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.15s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.voice-record-btn:hover {
+  transform: scale(1.06);
+}
+
+.voice-record-btn:active {
+  transform: scale(0.96);
+}
+
+.voice-record-btn__stop {
+  display: none;
+  font-size: 20px;
+  color: inherit;
+}
+
+.voice-record-btn--recording {
+  background: #e53935;
+  color: #fff;
+  animation: voiceRecordPulse 1.1s ease infinite;
+}
+
+.voice-record-btn--recording .voice-record-btn__mic {
+  display: none;
+}
+
+.voice-record-btn--recording .voice-record-btn__stop {
+  display: block;
+}
+
+@keyframes voiceRecordPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 57, 53, 0.45);
+  }
+
+  50% {
+    box-shadow: 0 0 0 14px rgba(229, 57, 53, 0);
+  }
+}
+
+.voice-record-hint {
+  font-size: var(--font-card-english);
+  color: #e8d4f5;
+  opacity: 0.95;
+}
+
+#saveEdit,
+#closeEdit {
+  border: none;
+  border-radius: 20px;
+  padding: 10px 18px;
+  font-family: inherit;
+  font-size: var(--font-modal-ui);
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+#saveEdit {
+  background: #ffffff;
+  color: #9932CC;
+  margin-top: 25px;
+}
+
+#closeEdit {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  margin-top: 12px;
+}
+
+#saveEdit:hover,
+#closeEdit:hover {
+  transform: scale(1.05);
+}
+
+.edit-modal__audio-preview {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.modal-toast {
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  text-align: center;
+  font-size: var(--font-modal-ui);
+  line-height: 1.2;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffffd9;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+
+.modal-toast.modal-toast--success {
+  background: rgba(98, 255, 170, 0.18);
+  color: #eafff1;
+}
+
+.modal-toast.modal-toast--error {
+  background: rgba(255, 90, 120, 0.18);
+  color: #ffeef2;
+}
+
+.floating-back-button {
+  position: fixed !important;
+  top: 20px !important;
+  left: 20px !important;
+  width: 70px;
+  height: 70px;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(10px);
+  color: white !important;
+  font-size: 42px;
+  text-decoration: none !important;
+  z-index: 999999 !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
