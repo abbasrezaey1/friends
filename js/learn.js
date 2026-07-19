@@ -3,6 +3,8 @@
 var isLoadingCard = false;
 var cardSlider = document.getElementById('pageSlider');
 var didSwipe = false;
+var pendingImageData = null;
+var imageStatusSeq = 0;
 
 function sliderSetVars(tx, ty, rot, opacity) {
     cardSlider.style.setProperty('--tx', tx);
@@ -234,6 +236,85 @@ function updateCard(result) {
     $('#meaning').text(result[2]);
     $('#value_next').val(result[3]);
 
+    /* Prefer imageUrl from card API (index 5); fall back to status probe */
+    if (Object.prototype.hasOwnProperty.call(result, '5') || result.length > 5) {
+        setCardImage(result[5] || null);
+    } else {
+        setCardImageFromN(result[0]);
+    }
+}
+
+function setCardImage(url) {
+    if (url) {
+        $('#cardImage').attr('src', url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now());
+        $('#cardImageWrap').removeClass('is-hidden').attr('aria-hidden', 'false');
+        document.body.classList.add('has-card-image');
+    } else {
+        $('#cardImage').removeAttr('src');
+        $('#cardImageWrap').addClass('is-hidden').attr('aria-hidden', 'true');
+        document.body.classList.remove('has-card-image');
+    }
+}
+
+function probeCardImageUrl(n, done) {
+    var exts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+    var i = 0;
+
+    function tryNext() {
+        if (i >= exts.length) {
+            done(null);
+            return;
+        }
+
+        var url = '/img/cards/' + n + '.' + exts[i++];
+        var img = new Image();
+
+        img.onload = function () {
+            done(url);
+        };
+
+        img.onerror = function () {
+            tryNext();
+        };
+
+        img.src = url + '?probe=' + Date.now();
+    }
+
+    tryNext();
+}
+
+function setCardImageFromN(n) {
+    imageStatusSeq += 1;
+    var seq = imageStatusSeq;
+
+    if (!n) {
+        setCardImage(null);
+        return;
+    }
+
+    fetchCardMediaStatus(n, function (data) {
+        if (seq !== imageStatusSeq) {
+            return;
+        }
+
+        if (data && data.hasImage && data.imageUrl) {
+            setCardImage(data.imageUrl);
+            return;
+        }
+
+        /* Status failed or said no — still probe disk URLs (avoids wiping a good image on glitches) */
+        if (data === null) {
+            probeCardImageUrl(n, function (url) {
+                if (seq !== imageStatusSeq) {
+                    return;
+                }
+                setCardImage(url);
+            });
+            return;
+        }
+
+        setCardImage(null);
+    });
 }
 
 function bringCardBack(direction, audioNumber) {
@@ -317,7 +398,7 @@ function loadCard(direction, force) {
 
 function shouldIgnoreTarget(target) {
     return $(target).closest(
-        '#name, #replayButton, #editModal, button, input, audio, a'
+        '#name, #replayButton, #likeButton, #cardImageWrap, #editModal, button, input, audio, a, label'
     ).length > 0;
 }
 
@@ -473,6 +554,96 @@ let editChunks = [];
 let editMicStream = null;
 let editVoiceSkipBlob = false;
 let editPreviewObjectUrl = null;
+let editImageObjectUrl = null;
+
+function clearEditImagePreview() {
+    if (editImageObjectUrl) {
+        URL.revokeObjectURL(editImageObjectUrl);
+        editImageObjectUrl = null;
+    }
+
+    pendingImageData = null;
+    $('#editImageData').val('');
+    $('#editImagePreview').attr('src', '');
+    $('#imagePreviewWrap').addClass('is-hidden');
+    $('#imageUploadLabel').text('Add image');
+    $('#editImageInput').val('');
+}
+
+function showEditImagePreview(src, isObjectUrl) {
+    if (editImageObjectUrl) {
+        URL.revokeObjectURL(editImageObjectUrl);
+        editImageObjectUrl = null;
+    }
+
+    if (isObjectUrl) {
+        editImageObjectUrl = src;
+    }
+
+    $('#editImagePreview').attr('src', src);
+    $('#imagePreviewWrap').removeClass('is-hidden');
+    $('#imageUploadLabel').text('Change image');
+}
+
+/**
+ * Convert any browser-decodable image to a compressed JPEG data URL
+ * so uploads stay small and always match data:image/jpeg;base64,...
+ */
+function compressImageFile(file, done) {
+    var objectUrl = URL.createObjectURL(file);
+    var img = new Image();
+
+    img.onload = function () {
+        var maxSide = 1280;
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+
+        if (!w || !h) {
+            URL.revokeObjectURL(objectUrl);
+            done(null, 'Could not read image size.');
+            return;
+        }
+
+        var scale = Math.min(1, maxSide / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * scale));
+        var ch = Math.max(1, Math.round(h * scale));
+
+        var canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+
+        var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(img, 0, 0, cw, ch);
+
+        var dataUrl = null;
+
+        try {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        } catch (err) {
+            URL.revokeObjectURL(objectUrl);
+            done(null, 'This image type cannot be processed in the browser.');
+            return;
+        }
+
+        URL.revokeObjectURL(objectUrl);
+
+        if (!dataUrl || dataUrl.indexOf('data:image/jpeg') !== 0) {
+            done(null, 'Image conversion failed.');
+            return;
+        }
+
+        done(dataUrl, null);
+    };
+
+    img.onerror = function () {
+        URL.revokeObjectURL(objectUrl);
+        done(null, 'Browser could not open this image. Try JPG or PNG.');
+    };
+
+    img.src = objectUrl;
+}
 
 function abortActiveVoiceRecording() {
     editVoiceSkipBlob = true;
@@ -505,6 +676,8 @@ function resetEditVoiceBox() {
     }
     $('#editAudioPreview').attr('src', '').addClass('is-hidden');
     $('#deleteVoice').val(0);
+    $('#deleteImage').val(0);
+    clearEditImagePreview();
     $('#voiceTag').addClass('is-hidden');
     $('#recordControls').addClass('is-hidden');
     $('#voiceStatusText').addClass('is-hidden').text('');
@@ -541,7 +714,7 @@ function applyEditDeleteVisibility() {
     $('#deleteCard').toggleClass('is-hidden', mode !== 'edit');
 }
 
-function fetchCardAudioStatus(n, done) {
+function fetchCardMediaStatus(n, done) {
     $.ajax({
         type: 'POST',
         url: '/api/card_audio_status.php',
@@ -549,11 +722,22 @@ function fetchCardAudioStatus(n, done) {
     })
         .done(function (response) {
             var data = typeof response === 'string' ? $.parseJSON(response) : response;
-            done(Boolean(data && data.hasAudio));
+            done(data || { hasAudio: false, hasImage: false, imageUrl: null });
         })
         .fail(function () {
             done(null);
         });
+}
+
+function fetchCardAudioStatus(n, done) {
+    fetchCardMediaStatus(n, function (data) {
+        if (data === null) {
+            done(null);
+            return;
+        }
+
+        done(Boolean(data.hasAudio));
+    });
 }
 
 
@@ -601,17 +785,22 @@ $('#name').on('click', function (event) {
         .removeClass('is-hidden')
         .text('Checking voice files…');
 
-    fetchCardAudioStatus(n, function (hasAudio) {
-        if (hasAudio === null) {
+    fetchCardMediaStatus(n, function (data) {
+        if (data === null) {
             $('#voiceStatusText').text(
-                'Could not check voice files. You can still record below.'
+                'Could not check media files. You can still record / add an image.'
             );
             $('#voiceTag').addClass('is-hidden');
             $('#recordControls').removeClass('is-hidden');
             return;
         }
 
-        applyVoiceLayoutEdit(n, hasAudio);
+        applyVoiceLayoutEdit(n, Boolean(data.hasAudio));
+
+        if (data.hasImage && data.imageUrl) {
+            showEditImagePreview(data.imageUrl + '?v=' + Date.now(), false);
+            $('#deleteImage').val(0);
+        }
     });
 });
 
@@ -674,6 +863,50 @@ $('#removeVoiceTag').on('click', function () {
         .text(
             'Current voice will be removed on save. Record a new clip below (optional).'
         );
+});
+
+$('#editImageInput').on('change', function (event) {
+    var file = event.target.files && event.target.files[0];
+
+    if (!file) {
+        return;
+    }
+
+    // Allow any image/* plus empty type (some phones omit MIME)
+    if (file.type && file.type.indexOf('image/') !== 0) {
+        showModalToast('Please choose an image file.', 'error');
+        $('#editImageInput').val('');
+        return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+        showModalToast('Image is too large (max 15MB).', 'error');
+        $('#editImageInput').val('');
+        return;
+    }
+
+    $('#imageUploadLabel').text('Processing…');
+
+    compressImageFile(file, function (dataUrl, error) {
+        if (error || !dataUrl) {
+            showModalToast(error || 'Image failed.', 'error');
+            $('#imageUploadLabel').text('Add image');
+            $('#editImageInput').val('');
+            return;
+        }
+
+        $('#editImageData').val('');
+        pendingImageData = dataUrl;
+        $('#deleteImage').val(0);
+        showEditImagePreview(dataUrl, false);
+        showModalToast('Image ready.', 'success');
+    });
+});
+
+$('#removeImage').on('click', function () {
+    $('#deleteImage').val(1);
+    clearEditImagePreview();
+    $('#imageUploadLabel').text('Add image');
 });
 
 $('#closeEdit').on('click', function () {
@@ -758,6 +991,8 @@ $('#saveEdit').on('click', function () {
     var nameVal = $('#editName').val().trim();
     var meaningVal = $('#editMeaning').val().trim();
     var audioVal = $('#editAudioData').val();
+    var imageVal = pendingImageData || '';
+    var deleteImageVal = $('#deleteImage').val();
 
     if (mode === 'add') {
         if (!audioVal) {
@@ -765,16 +1000,22 @@ $('#saveEdit').on('click', function () {
             return;
         }
 
+        var createForm = new FormData();
+        createForm.append('json', '1');
+        createForm.append('n', $('#editN').val());
+        createForm.append('name', nameVal);
+        createForm.append('meaning', meaningVal);
+        createForm.append('audioData', audioVal);
+        if (imageVal) {
+            createForm.append('imageData', imageVal);
+        }
+
         $.ajax({
             type: 'POST',
             url: '/api/create_card.php',
-            data: {
-                json: '1',
-                n: $('#editN').val(),
-                name: nameVal,
-                meaning: meaningVal,
-                audioData: audioVal
-            }
+            data: createForm,
+            processData: false,
+            contentType: false
         })
         .done(function (response) {
             var result = typeof response === 'string'
@@ -791,10 +1032,15 @@ $('#saveEdit').on('click', function () {
                     nameVal,
                     meaningVal,
                     newN,
-                    0
+                    0,
+                    result.imageUrl || null
                 ]);
 
-                showModalToast('Added successfully.', 'success');
+                if (imageVal && result.imageSaved === false) {
+                    showModalToast(result.imageError || 'Card saved, but image failed.', 'error');
+                } else {
+                    showModalToast('Added successfully.', 'success');
+                }
 
                 setTimeout(function () {
                     closeEditModal();
@@ -811,25 +1057,44 @@ $('#saveEdit').on('click', function () {
         return;
     }
 
+    var updateForm = new FormData();
+    updateForm.append('n', $('#editN').val());
+    updateForm.append('name', nameVal);
+    updateForm.append('meaning', meaningVal);
+    updateForm.append('deleteVoice', $('#deleteVoice').val());
+    updateForm.append('audioData', audioVal || '');
+    updateForm.append('deleteImage', deleteImageVal);
+    if (imageVal) {
+        updateForm.append('imageData', imageVal);
+    }
+
     $.ajax({
         type: 'POST',
         url: '/api/update_card.php',
-        data: {
-            n: $('#editN').val(),
-            name: nameVal,
-            meaning: meaningVal,
-            deleteVoice: $('#deleteVoice').val(),
-            audioData: audioVal
-        }
+        data: updateForm,
+        processData: false,
+        contentType: false
     })
     .done(function (response) {
-        var result = $.parseJSON(response);
+        var result = typeof response === 'string'
+            ? $.parseJSON(response)
+            : response;
 
         if (result.success) {
             $('#name').text(nameVal);
             $('#meaning').text(meaningVal);
 
-            showModalToast('Saved successfully.', 'success');
+            if (result.imageUrl) {
+                setCardImage(result.imageUrl);
+            } else if (String(deleteImageVal) === '1' && !imageVal) {
+                setCardImage(null);
+            }
+
+            if (imageVal && result.imageSaved === false) {
+                showModalToast(result.imageError || 'Saved text, but image failed.', 'error');
+            } else {
+                showModalToast('Saved successfully.', 'success');
+            }
 
             setTimeout(function () {
                 closeEditModal();

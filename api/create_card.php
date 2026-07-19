@@ -1,11 +1,13 @@
 <?php
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/card_image_helpers.php';
 
 $n = !empty($_POST["n"]) ? (int)$_POST["n"] : 1;
 $name = !empty($_POST["name"]) ? trim($_POST["name"]) : "";
 $meaning = !empty($_POST["meaning"]) ? trim($_POST["meaning"]) : "";
 $audioData = !empty($_POST["audioData"]) ? $_POST["audioData"] : "";
+$imageData = isset($_POST['imageData']) ? $_POST['imageData'] : '';
 $wantJson = !empty($_POST["json"]) && $_POST["json"] === "1";
 
 if ($wantJson) {
@@ -60,10 +62,23 @@ try {
         }
     }
 
+    $imageSaved = null;
+    $imageError = null;
+
+    if (is_string($imageData) && strpos($imageData, 'data:image/') === 0) {
+        $imageSaved = save_card_image_data($n, $imageData);
+        if (!$imageSaved) {
+            $imageError = 'Image could not be saved (check img/cards permissions or format).';
+        }
+    }
+
     if ($wantJson) {
         echo json_encode(array(
             'success' => true,
-            'n' => $n
+            'n' => $n,
+            'imageUrl' => find_card_image_url($n),
+            'imageSaved' => $imageSaved,
+            'imageError' => $imageError
         ));
         exit;
     }

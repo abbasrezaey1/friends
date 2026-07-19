@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/card_image_helpers.php';
 
 header('Content-Type: application/json');
 
@@ -83,13 +84,7 @@ try {
 
             } else {
 
-                echo json_encode(array(
-                    $row['n'],
-                    $row['name'],
-                    $row['meaning'],
-                    $row['n'],
-                    (int)$row['is_liked']
-                ));
+                echo json_encode(card_api_payload($row));
 
                 exit;
             }
@@ -98,13 +93,7 @@ try {
 
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    echo json_encode(array(
-        $row['n'],
-        $row['name'],
-        $row['meaning'],
-        $row['n'],
-        (int)$row['is_liked']
-    ));
+    echo json_encode(card_api_payload($row));
 
 } catch(PDOException $e) {
 
@@ -113,6 +102,7 @@ try {
         "Database error",
         $e->getMessage(),
         0,
-        0
+        0,
+        null
     ));
 }

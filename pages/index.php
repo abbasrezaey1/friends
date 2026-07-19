@@ -24,7 +24,7 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Learn German</title>
-    <link rel="stylesheet" href="/css/learn.css">
+    <link rel="stylesheet" href="/css/learn.css?v=3">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#111111">
     <link rel="icon" href="/img/home.png" type="image/png">
@@ -39,6 +39,11 @@ try {
     <button type="button" id="addCardButton" class="add-card-button" aria-label="Add new card">
         +
     </button>
+
+    <div id="cardImageWrap" class="card-bg is-hidden" aria-hidden="true">
+        <img id="cardImage" class="card-bg__img" src="" alt="">
+        <div class="card-bg__scrim"></div>
+    </div>
 
     <main id="pageSlider" class="card-slider">
 
@@ -117,9 +122,24 @@ try {
             <input type="hidden" id="editN">
             <input type="hidden" id="editAudioData">
             <input type="hidden" id="deleteVoice" value="0">
+            <input type="hidden" id="editImageData">
+            <input type="hidden" id="deleteImage" value="0">
 
             <input type="text" id="editName" placeholder="German text">
             <input type="text" id="editMeaning" placeholder="English meaning">
+
+            <div class="image-upload">
+                <div id="imagePreviewWrap" class="image-preview-wrap is-hidden">
+                    <img id="editImagePreview" class="image-preview" src="" alt="Card image preview">
+                    <button type="button" id="removeImage" class="image-remove" aria-label="Remove image">×</button>
+                </div>
+
+                <label class="image-upload-btn" for="editImageInput">
+                    <span class="image-upload-btn__icon" aria-hidden="true">🖼</span>
+                    <span id="imageUploadLabel">Add image</span>
+                </label>
+                <input type="file" id="editImageInput" accept="image/*,.heic,.heif,.avif,.bmp" hidden>
+            </div>
 
             <p id="voiceStatusText" class="edit-modal__voice-status is-hidden" aria-live="polite"></p>
 
@@ -159,7 +179,7 @@ try {
 
     <script src="/js/jquery-2.1.0.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
-    <script src="/js/learn.js"></script>
+    <script src="/js/learn.js?v=3"></script>
 <script>
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js');

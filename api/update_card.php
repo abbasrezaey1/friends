@@ -1,12 +1,15 @@
 <?php
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/card_image_helpers.php';
 
 $n = !empty($_POST['n']) ? (int)$_POST['n'] : 0;
 $name = !empty($_POST['name']) ? trim($_POST['name']) : '';
 $meaning = !empty($_POST['meaning']) ? trim($_POST['meaning']) : '';
 $deleteVoice = !empty($_POST['deleteVoice']) ? (int)$_POST['deleteVoice'] : 0;
 $audioData = !empty($_POST['audioData']) ? $_POST['audioData'] : '';
+$deleteImage = !empty($_POST['deleteImage']) ? (int)$_POST['deleteImage'] : 0;
+$imageData = isset($_POST['imageData']) ? $_POST['imageData'] : '';
 
 if ($n < 1 || $name === '' || $meaning === '') {
     echo json_encode(array(
@@ -58,8 +61,25 @@ try {
         }
     }
 
+    if ($deleteImage === 1) {
+        delete_card_images($n);
+    }
+
+    $imageSaved = null;
+    $imageError = null;
+
+    if (is_string($imageData) && strpos($imageData, 'data:image/') === 0) {
+        $imageSaved = save_card_image_data($n, $imageData);
+        if (!$imageSaved) {
+            $imageError = 'Image could not be saved (check img/cards permissions or format).';
+        }
+    }
+
     echo json_encode(array(
-        'success' => true
+        'success' => true,
+        'imageUrl' => find_card_image_url($n),
+        'imageSaved' => $imageSaved,
+        'imageError' => $imageError
     ));
 
 } catch(PDOException $e) {

@@ -53,6 +53,9 @@ CREATE TABLE `300friends` (
 
 - **`n`**: stable card id (used for filenames `audio/{n}.mp3` / `audio/{n}.webm`)
 - **`rank_order`**: lower values appear **first** when listing cards (new inserts use `MIN(rank_order) - 1`)
+- **Images** (optional): stored on disk as `img/cards/{n}.jpg|png|webp|gif` (not a DB column)
+
+Ensure `img/cards/` exists and is **writable** by PHP (same as `audio/`).
 
 ### 3. Configuration (secrets not in Git)
 
