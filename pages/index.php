@@ -24,83 +24,154 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Learn German</title>
-    <link rel="stylesheet" href="/css/learn.css?v=3">
+    <link rel="stylesheet" href="/css/learn.css?v=6">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#111111">
+    <meta name="theme-color" content="#FB7701">
     <link rel="icon" href="/img/home.png" type="image/png">
     <link rel="apple-touch-icon" href="/img/home.png">
 </head>
 
-<body class="bg-color">
+<body class="bg-color temu-app">
 
     <input type="hidden" id="value_previous" value="">
     <input type="hidden" id="value_next" value="">
 
-    <button type="button" id="addCardButton" class="add-card-button" aria-label="Add new card">
-        +
-    </button>
-
-    <div id="cardImageWrap" class="card-bg is-hidden" aria-hidden="true">
-        <img id="cardImage" class="card-bg__img" src="" alt="">
-        <div class="card-bg__scrim"></div>
-    </div>
+    <header class="temu-topbar" aria-label="Temu-style header">
+        <div class="temu-logo" aria-hidden="true">temu</div>
+        <div class="temu-search" aria-hidden="true">Search German words…</div>
+        <button type="button" id="addCardButton" class="add-card-button" aria-label="Add new card">
+            +
+        </button>
+    </header>
 
     <main id="pageSlider" class="card-slider">
 
-        <div class="content">
+        <article class="temu-pdp" id="cardArea">
 
-            <div id="cardArea">
+            <div class="temu-pdp__gallery" id="cardImageWrap" aria-hidden="true">
+                <div class="temu-thumbs" aria-hidden="true">
+                    <span class="temu-thumb is-active"></span>
+                    <span class="temu-thumb"></span>
+                    <span class="temu-thumb"></span>
+                </div>
+                <div class="temu-main-media">
+                    <img id="cardImage" class="temu-main-media__img is-hidden" src="" alt="">
+                    <div id="cardImagePlaceholder" class="temu-main-media__placeholder">
+                        <span>DE</span>
+                    </div>
+                </div>
+            </div>
 
-                <div class="bw" id="name">
-                    Was Machen Sie denn da?
+            <div class="temu-pdp__buybox">
+
+                <div class="temu-trust-row" aria-hidden="true">
+                    <span class="temu-pill temu-pill--green">No import charges</span>
+                    <span class="temu-pill temu-pill--green">Local warehouse</span>
                 </div>
 
-                <div id="meaning">
-                    What do you do there?
+                <h1 class="temu-pdp__title bw" id="name">Was Machen Sie denn da?</h1>
+
+                <div class="temu-ship-flag" aria-hidden="true">
+                    <span class="temu-flag" aria-hidden="true"></span>
+                    Ships from Germany
                 </div>
 
-                <button type="button" id="replayButton" class="replay-button" aria-label="Replay audio">
-                    <span class="replay-button__icon" aria-hidden="true">
-<svg viewBox="0 0 320 320" width="43" height="43" role="presentation" focusable="false">
-  <path
-    fill="none"
-    stroke="currentColor"
-    stroke-width="20"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    d="M48 165a115 115 0 1 0 25-72"
-  />
-
-  <path
-    fill="none"
-    stroke="currentColor"
-    stroke-width="20"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    d="M62 57 52 108 103 96"
-  />
-
-  <path
-    fill="none"
-    stroke="currentColor"
-    stroke-width="20"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    d="M131 121v78c0 12 13 19 23 12l62-39c9-6 9-19 0-25l-62-39c-10-7-23 0-23 13z"
-  />
-</svg>
+                <div class="temu-social" aria-hidden="true">
+                    <span id="cardSold">4.5K+ sold</span>
+                    <span class="temu-dot">|</span>
+                    <span>Sold by trader</span>
+                    <span class="temu-rating">
+                        <strong id="cardRating">4.8</strong>
+                        <span class="temu-stars" aria-hidden="true">★★★★★</span>
                     </span>
-                </button>
+                </div>
 
-                <button id="likeButton" class="replay-button replay-button--heart" type="button" aria-label="Like">
-                    <span class="replay-button__icon" aria-hidden="true">❤</span>
-                </button>
+                <div class="temu-bestseller" aria-hidden="true">
+                    #<span id="cardRank">36</span> BEST-SELLING ITEM
+                    <span class="temu-bestseller__sep">|</span>
+                    Past 6 months in German Learning
+                </div>
+
+                <div class="temu-price-block">
+                    <div class="temu-price-main">
+                        <span class="temu-price" id="cardPrice">22,95€</span>
+                        <span class="temu-vat">VAT included</span>
+                    </div>
+                    <div class="temu-pay-later" aria-hidden="true">
+                        <span>Pay <strong>0,00€</strong> today</span>
+                        <span class="temu-pay-logos">PayPal · Klarna</span>
+                    </div>
+                    <div class="temu-was-row">
+                        <span class="temu-price-was" id="cardPriceWas">89,99€</span>
+                        <span class="temu-off" id="cardPriceOff">-74%</span>
+                    </div>
+                </div>
+
+                <div class="temu-top-picks" aria-hidden="true">
+                    <div class="temu-top-picks__head">TOP PICKS</div>
+                    <div class="temu-top-picks__body">
+                        <div class="temu-top-picks__thumb" id="topPickThumb"></div>
+                        <div class="temu-top-picks__meta">
+                            <div class="temu-top-picks__qty">🔥 Flash deal</div>
+                            <div class="temu-qty">Qty 1 ▾</div>
+                        </div>
+                        <button type="button" class="temu-btn temu-btn--orange temu-btn--mini" id="buyNowMini">Buy now</button>
+                    </div>
+                </div>
+
+                <div class="temu-cta">
+                    <button type="button" class="temu-btn temu-btn--outline" id="likeButton" aria-label="Like">
+                        Add to cart
+                    </button>
+                    <button type="button" class="temu-btn temu-btn--orange" id="replayButton" aria-label="Replay audio">
+                        Buy now
+                    </button>
+                </div>
+
+                <div class="temu-ship-box" aria-hidden="true">
+                    <div class="temu-ship-box__row">
+                        <span class="temu-truck">🚚</span>
+                        <div>
+                            <div>Ships from this seller</div>
+                            <div class="temu-ship-fast">Fastest: <strong>2 BUSINESS DAYS</strong></div>
+                        </div>
+                    </div>
+                    <div class="temu-ship-earliest">Ships EARLIEST IN 5H</div>
+                    <ul class="temu-checks">
+                        <li>Standard: FREE shipping over 29€</li>
+                        <li>No import charges · Delivery guarantee</li>
+                        <li>Safe payments · Secure privacy</li>
+                    </ul>
+                    <div class="temu-service-pills">
+                        <span>Free returns</span>
+                        <span>5,00€ Credit for delay</span>
+                        <span>Return if item damaged</span>
+                        <span>15-day no update refund</span>
+                    </div>
+                </div>
+
+                <div class="temu-desc-block">
+                    <div class="temu-desc-block__label">Product description</div>
+                    <p class="temu-desc" id="meaning">What do you do there?</p>
+                </div>
+
+                <p class="temu-swipe-hint" aria-hidden="true">← swipe for next item →</p>
 
             </div>
 
-        </div>
+        </article>
 
     </main>
+
+    <footer class="temu-footer" aria-hidden="true">
+        <div class="temu-footer__label">We accept</div>
+        <div class="temu-footer__pays">
+            <span>PayPal</span><span>VISA</span><span>Mastercard</span>
+            <span>Amex</span><span>Klarna</span><span>Apple Pay</span>
+            <span>Google Pay</span>
+        </div>
+        <div class="temu-footer__copy">© Whaleco Inc. · Terms · Privacy</div>
+    </footer>
 
     <audio id="myAudio">
         <source id="voice" src="" type="audio/mp3">
@@ -179,7 +250,7 @@ try {
 
     <script src="/js/jquery-2.1.0.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
-    <script src="/js/learn.js?v=3"></script>
+    <script src="/js/learn.js?v=6"></script>
 <script>
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js');

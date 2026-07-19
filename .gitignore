@@ -5,3 +5,7 @@ config/db.php
 .DS_Store
 Thumbs.db
 *.log
+
+# Huge saved Temu page dump (reference only)
+mamar.html
+css.zip

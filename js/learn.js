@@ -230,11 +230,42 @@ function getRequest(direction) {
     };
 }
 
+function formatEuro(amount) {
+    return amount.toFixed(2).replace('.', ',') + '€';
+}
+
+function randomTemuPrice() {
+    var cents = 99 + Math.floor(Math.random() * 2899);
+    var price = cents / 100;
+    var was = price * (2.8 + Math.random() * 4.2);
+    var off = Math.min(95, Math.max(40, Math.round((1 - price / was) * 100)));
+    var soldK = (0.4 + Math.random() * 8.5).toFixed(1).replace('.', ',');
+    var rank = 1 + Math.floor(Math.random() * 99);
+    var rating = (4.5 + Math.random() * 0.5).toFixed(1);
+
+    return {
+        price: formatEuro(price),
+        was: formatEuro(was),
+        off: '-' + off + '%',
+        sold: soldK + 'K+ sold',
+        rank: String(rank),
+        rating: rating
+    };
+}
+
 function updateCard(result) {
     $('#value_previous').val(result[0]);
     $('#name').text(result[1]);
     $('#meaning').text(result[2]);
     $('#value_next').val(result[3]);
+
+    var deal = randomTemuPrice();
+    $('#cardPrice').text(deal.price);
+    $('#cardPriceWas').text(deal.was);
+    $('#cardPriceOff').text(deal.off);
+    $('#cardSold').text(deal.sold);
+    $('#cardRank').text(deal.rank);
+    $('#cardRating').text(deal.rating);
 
     /* Prefer imageUrl from card API (index 5); fall back to status probe */
     if (Object.prototype.hasOwnProperty.call(result, '5') || result.length > 5) {
@@ -245,13 +276,24 @@ function updateCard(result) {
 }
 
 function setCardImage(url) {
+    var img = $('#cardImage');
+    var placeholder = $('#cardImagePlaceholder');
+    var thumb = $('#topPickThumb');
+
     if (url) {
-        $('#cardImage').attr('src', url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now());
-        $('#cardImageWrap').removeClass('is-hidden').attr('aria-hidden', 'false');
+        var bust = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now();
+        img.attr('src', bust).removeClass('is-hidden');
+        placeholder.addClass('is-hidden');
+        thumb.css('background-image', 'url("' + bust + '")');
+        $('.temu-thumb').css('background-image', 'url("' + bust + '")');
+        $('#cardImageWrap').attr('aria-hidden', 'false');
         document.body.classList.add('has-card-image');
     } else {
-        $('#cardImage').removeAttr('src');
-        $('#cardImageWrap').addClass('is-hidden').attr('aria-hidden', 'true');
+        img.removeAttr('src').addClass('is-hidden');
+        placeholder.removeClass('is-hidden');
+        thumb.css('background-image', '');
+        $('.temu-thumb').css('background-image', '');
+        $('#cardImageWrap').attr('aria-hidden', 'true');
         document.body.classList.remove('has-card-image');
     }
 }
@@ -398,7 +440,7 @@ function loadCard(direction, force) {
 
 function shouldIgnoreTarget(target) {
     return $(target).closest(
-        '#name, #replayButton, #likeButton, #cardImageWrap, #editModal, button, input, audio, a, label'
+        '#name, #replayButton, #likeButton, #editModal, button, input, audio, a, label'
     ).length > 0;
 }
 
@@ -511,6 +553,12 @@ $('#pageSlider').on('click', function (event) {
 });
 
 $('#replayButton').on('click', function (event) {
+    event.preventDefault();
+    event.stopPropagation();
+    playCurrentAudio();
+});
+
+$('#buyNowMini').on('click', function (event) {
     event.preventDefault();
     event.stopPropagation();
     playCurrentAudio();
